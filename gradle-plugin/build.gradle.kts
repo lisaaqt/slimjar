@@ -2,29 +2,47 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.api.publish.maven.MavenPublication
+import org.gradle.authentication.http.BasicAuthentication
 
 plugins {
     `java-gradle-plugin`
     `kotlin-dsl`
     groovy
     `maven-publish`
-    id("com.gradle.plugin-publish") version "1.2.1"
-    id("com.github.johnrengelman.shadow") version "7.1.2"
+    id("com.gradleup.shadow") version "9.2.0"
 }
 
 group = "io.github.slimjar"
-version = "1.3.0"
+version = "1.4.0"
 
 repositories {
     mavenCentral()
-    maven("https://plugins.gradle.org/m2/")
+    gradlePluginPortal()
 }
+
+/* ---------------------- Java ---------------------- */
 
 java {
     toolchain {
-        languageVersion.set(JavaLanguageVersion.of(21))
+        languageVersion.set(JavaLanguageVersion.of(17))
     }
 }
+
+/*
+ * Emit Java 17 bytecode for maximum Gradle compatibility
+ */
+tasks.withType<JavaCompile>().configureEach {
+    options.release.set(17)
+}
+
+tasks.withType<KotlinCompile>().configureEach {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        freeCompilerArgs.add("-Xopt-in=kotlin.RequiresOptIn")
+    }
+}
+
+/* ---------------------- Configurations ---------------------- */
 
 val shadowImplementation by configurations.creating
 
@@ -33,11 +51,11 @@ configurations {
     testImplementation.get().extendsFrom(shadowImplementation)
 }
 
+/* ---------------------- Dependencies ---------------------- */
+
 dependencies {
     shadowImplementation(project(":slimjar"))
     shadowImplementation("com.google.code.gson:gson:2.8.9")
-
-    compileOnly("gradle.plugin.com.github.johnrengelman:shadow:7.1.2")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.5.2")
 
@@ -46,7 +64,7 @@ dependencies {
     testImplementation("org.assertj:assertj-core:3.27.7")
 }
 
-/* ---------------------- Shadow Configuration ---------------------- */
+/* ---------------------- Shadow ---------------------- */
 
 val shadowJar by tasks.existing(ShadowJar::class) {
     archiveClassifier.set("")
@@ -54,32 +72,29 @@ val shadowJar by tasks.existing(ShadowJar::class) {
 
     relocate("me.lucko.jarrelocator", "io.github.slimjar.jarrelocator")
     relocate("com.google.gson", "io.github.slimjar.gson")
-    relocate("kotlin", "kotlin")
 }
 
-artifacts {
-    add("runtimeOnly", shadowJar)
-}
-
+/*
+ * Replace normal jar with shadow jar
+ */
 tasks.named<Jar>("jar") {
     enabled = false
 }
 
-tasks.withType<GenerateModuleMetadata>().configureEach {
-    enabled = false
+artifacts {
+    add("archives", shadowJar)
 }
 
-/* ---------------------- Verification Task ---------------------- */
+/* ---------------------- Verification ---------------------- */
 
 val ensureDependenciesAreInlined by tasks.registering {
     group = "verification"
-    description = "Ensures all declared dependencies are inlined into shadowed jar"
     dependsOn(shadowJar)
 
     doLast {
         val nonInlined = mutableListOf<String>()
 
-        zipTree(shadowJar.get().archiveFile.get().asFile).visit {
+        zipTree(shadowJar.get().archiveFile).visit {
             if (
                 !isDirectory &&
                 !relativePath.pathString.startsWith("META-INF") &&
@@ -100,15 +115,6 @@ tasks.named("check") {
     dependsOn(ensureDependenciesAreInlined)
 }
 
-/* ---------------------- Kotlin ---------------------- */
-
-tasks.withType<KotlinCompile>().configureEach {
-    kotlinOptions {
-        jvmTarget = "21"
-        freeCompilerArgs += "-Xopt-in=kotlin.RequiresOptIn"
-    }
-}
-
 /* ---------------------- Testing ---------------------- */
 
 tasks.test {
@@ -118,6 +124,19 @@ tasks.test {
 /* ---------------------- Publishing ---------------------- */
 
 publishing {
+    repositories {
+        maven {
+            name = "lisaaCentral"
+            url = uri("https://artifactory.lisaa.dev/maven-releases")
+
+            credentials(PasswordCredentials::class)
+
+            authentication {
+                create<BasicAuthentication>("basic")
+            }
+        }
+    }
+
     publications.withType<MavenPublication>().configureEach {
         if (name == "pluginMaven") {
             artifact(shadowJar)
@@ -125,7 +144,7 @@ publishing {
     }
 }
 
-/* ---------------------- Gradle Plugin Metadata ---------------------- */
+/* ---------------------- Gradle Plugin ---------------------- */
 
 gradlePlugin {
     website.set("https://github.com/SlimJar/slimjar")

@@ -4,7 +4,7 @@ plugins {
 }
 
 allprojects {
-    group 'io.github.slimjar'
+    group = 'io.github.slimjar'
 
     apply plugin: 'com.github.hierynomus.license-base'
 
@@ -13,10 +13,12 @@ allprojects {
     }
 
     license {
-        header rootProject.file('LICENSE')
+        header = rootProject.file('LICENSE')
+
         includes(['**/*.java', '**/*.kt'])
-        mapping 'kt': 'DOUBLESLASH_STYLE',
-                'java': 'DOUBLESLASH_STYLE'
+
+        mapping 'kt', 'DOUBLESLASH_STYLE'
+        mapping 'java', 'DOUBLESLASH_STYLE'
     }
 }
 

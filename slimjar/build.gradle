@@ -1,28 +1,16 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'com.github.johnrengelman.shadow' version '7.1.2'
+    id 'com.gradleup.shadow' version '9.3.1'
 }
 
 group = 'io.github.slimjar'
-version = '1.3.0'
+version = '1.4.0'
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(17)
     }
-}
-
-/*
- * Compile to Java 8 bytecode for maximum compatibility.
- * Remove this block if you want to REQUIRE Java 21 at runtime.
- */
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
 }
 
 repositories {
@@ -43,41 +31,39 @@ dependencies {
 
 publishing {
     publications {
-        create('mavenPublish', MavenPublication) {
+        register('mavenJava', MavenPublication) {
             from components.java
 
-            groupId = project.group
             artifactId = 'slimjar'
-            version = project.version
 
             pom {
-                name.set("SlimJar")
-                description.set("A simple and robust runtime dependency manager for JVM languages.")
-                url.set("https://github.com/SlimJar/slimjar")
+                name = "SlimJar"
+                description = "A simple and robust runtime dependency manager for JVM languages."
+                url = "https://github.com/SlimJar/slimjar"
 
                 licenses {
                     license {
-                        name.set("The MIT License")
-                        url.set("https://opensource.org/licenses/MIT")
+                        name = "The MIT License"
+                        url = "https://opensource.org/licenses/MIT"
                     }
                 }
 
                 developers {
                     developer {
-                        id.set("vshnv")
-                        name.set("Vaishnav Anil")
-                        email.set("vaishnavanil7th@gmail.com")
+                        id = "vshnv"
+                        name = "Vaishnav Anil"
+                        email = "vaishnavanil7th@gmail.com"
                     }
                     developer {
-                        id.set("ipsk")
-                        name.set("Mateus Moreira")
+                        id = "ipsk"
+                        name = "Mateus Moreira"
                     }
                 }
 
                 scm {
-                    connection.set("scm:git:git://github.com/SlimJar/slimjar.git")
-                    developerConnection.set("scm:git:ssh://github.com/SlimJar/slimjar.git")
-                    url.set("https://github.com/SlimJar/slimjar")
+                    connection = "scm:git:git://github.com/SlimJar/slimjar.git"
+                    developerConnection = "scm:git:ssh://github.com/SlimJar/slimjar.git"
+                    url = "https://github.com/SlimJar/slimjar"
                 }
             }
         }
@@ -85,15 +71,12 @@ publishing {
 
     repositories {
         maven {
+            name = "lisaaCentral"
             url = uri("https://artifactory.lisaa.dev/maven-releases")
 
-            credentials {
-                username = findProperty("lisaaCentralUsername") ?: ""
-                password = findProperty("lisaaCentralPassword") ?: ""
-            }
-
-            authentication {
-                basic(BasicAuthentication)
+            credentials(PasswordCredentials) {
+                username = project.findProperty("lisaaCentralUsername")
+                password = project.findProperty("lisaaCentralPassword")
             }
         }
     }
@@ -101,14 +84,13 @@ publishing {
 
 /* ---------------------- Jar Customization ---------------------- */
 
-tasks.named('jar') {
-    dependsOn(project(':loader-agent').tasks.named('jar'))
+def loaderJar = project(':loader-agent').tasks.named('jar')
 
-    doFirst {
-        copy {
-            from project(':loader-agent').tasks.named('jar').get().archiveFile
-            into layout.buildDirectory.dir("resources/main")
-            rename { 'loader-agent.isolated-jar' }
-        }
+tasks.named('jar') {
+    dependsOn(loaderJar)
+
+    from(loaderJar.map { it.archiveFile }) {
+        into 'META-INF'
+        rename { 'loader-agent.isolated-jar' }
     }
 }
