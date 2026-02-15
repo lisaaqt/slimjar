@@ -9,7 +9,7 @@ plugins {
     `kotlin-dsl`
     groovy
     `maven-publish`
-    id("com.gradleup.shadow") version "9.2.0"
+    id("com.gradleup.shadow") version "9.3.1"
 }
 
 group = "io.github.slimjar"
@@ -56,6 +56,8 @@ configurations {
 dependencies {
     shadowImplementation(project(":slimjar"))
     shadowImplementation("com.google.code.gson:gson:2.8.9")
+
+    compileOnly("com.gradleup.shadow:shadow-gradle-plugin:9.2.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.5.2")
 
