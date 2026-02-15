@@ -1,96 +1,97 @@
-import com.github.jengelman.gradle.plugins.shadow.tasks.ConfigureShadowRelocation
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.api.publish.maven.MavenPublication
 
 plugins {
     `java-gradle-plugin`
     `kotlin-dsl`
-    `groovy`
-    kotlin("jvm") version "1.4.20"
-    id("com.gradle.plugin-publish") version "0.12.0"
-    id("com.github.johnrengelman.shadow") version "7.0.0"
+    groovy
     `maven-publish`
+    id("com.gradle.plugin-publish") version "1.2.1"
+    id("com.github.johnrengelman.shadow") version "7.1.2"
 }
 
 group = "io.github.slimjar"
 version = "1.3.0"
 
 repositories {
+    mavenCentral()
     maven("https://plugins.gradle.org/m2/")
 }
 
-val shadowImplementation: Configuration by configurations.creating
-configurations["compileOnly"].extendsFrom(shadowImplementation)
-configurations["testImplementation"].extendsFrom(shadowImplementation)
-
-dependencies {
-    shadowImplementation(kotlin("stdlib", "1.4.20"))
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.5.2")
-    shadowImplementation(project(":slimjar"))
-    shadowImplementation("com.google.code.gson:gson:2.8.6")
-
-    compileOnly("com.github.jengelman.gradle.plugins:shadow:6.1.0")
-
-    testImplementation("com.github.jengelman.gradle.plugins:shadow:6.1.0")
-    testImplementation("org.junit.jupiter:junit-jupiter-api:5.7.0")
-    testImplementation("org.junit.jupiter:junit-jupiter-engine:5.7.0")
-    testImplementation("org.assertj:assertj-core:3.19.0")
-}
-
-val shadowJarTask = tasks.named("shadowJar", ShadowJar::class.java)
-val relocateShadowJar = tasks.register("relocateShadowJar", ConfigureShadowRelocation::class.java) {
-    target = shadowJarTask.get()
-}
-
-shadowJarTask.configure {
-    dependsOn(relocateShadowJar)
-    archiveClassifier.set("")
-    configurations = listOf(shadowImplementation)
-}
-
-// Required for plugin substitution to work in samples project
-artifacts {
-    add("runtimeOnly", shadowJarTask)
-}
-
-tasks.whenTaskAdded {
-    if (name == "publishPluginJar" || name == "generateMetadataFileForPluginMavenPublication") {
-        dependsOn(tasks.named("shadowJar"))
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(21))
     }
 }
 
-// Disabling default jar task as it is overridden by shadowJar
-tasks.named("jar").configure {
+val shadowImplementation by configurations.creating
+
+configurations {
+    compileOnly.get().extendsFrom(shadowImplementation)
+    testImplementation.get().extendsFrom(shadowImplementation)
+}
+
+dependencies {
+    shadowImplementation(project(":slimjar"))
+    shadowImplementation("com.google.code.gson:gson:2.8.9")
+
+    compileOnly("gradle.plugin.com.github.johnrengelman:shadow:7.1.2")
+
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.5.2")
+
+    testImplementation("org.junit.jupiter:junit-jupiter-api:5.7.0")
+    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:5.7.0")
+    testImplementation("org.assertj:assertj-core:3.27.7")
+}
+
+/* ---------------------- Shadow Configuration ---------------------- */
+
+val shadowJar by tasks.existing(ShadowJar::class) {
+    archiveClassifier.set("")
+    configurations = listOf(shadowImplementation)
+
+    relocate("me.lucko.jarrelocator", "io.github.slimjar.jarrelocator")
+    relocate("com.google.gson", "io.github.slimjar.gson")
+    relocate("kotlin", "kotlin")
+}
+
+artifacts {
+    add("runtimeOnly", shadowJar)
+}
+
+tasks.named<Jar>("jar") {
     enabled = false
 }
 
-tasks.withType<GenerateModuleMetadata> {
+tasks.withType<GenerateModuleMetadata>().configureEach {
     enabled = false
 }
+
+/* ---------------------- Verification Task ---------------------- */
 
 val ensureDependenciesAreInlined by tasks.registering {
+    group = "verification"
     description = "Ensures all declared dependencies are inlined into shadowed jar"
-    group = HelpTasksPlugin.HELP_GROUP
-    dependsOn(tasks.shadowJar)
+    dependsOn(shadowJar)
 
     doLast {
-        val nonInlinedDependencies = mutableListOf<String>()
-        zipTree(tasks.shadowJar.flatMap { it.archiveFile }).visit {
-            if (!isDirectory) {
-                val path = relativePath
-                if (
-                    !path.startsWith("META-INF") &&
-                    path.lastName.endsWith(".class") &&
-                    !path.pathString.startsWith(
-                        "io.github.slimjar".replace(".", "/")
-                    )
-                ) {
-                    nonInlinedDependencies.add(path.pathString)
-                }
+        val nonInlined = mutableListOf<String>()
+
+        zipTree(shadowJar.get().archiveFile.get().asFile).visit {
+            if (
+                !isDirectory &&
+                !relativePath.pathString.startsWith("META-INF") &&
+                relativePath.lastName.endsWith(".class") &&
+                !relativePath.pathString.startsWith("io/github/slimjar")
+            ) {
+                nonInlined.add(relativePath.pathString)
             }
         }
-        if (nonInlinedDependencies.isNotEmpty()) {
-            throw GradleException("Found non inlined dependencies: $nonInlinedDependencies")
+
+        if (nonInlined.isNotEmpty()) {
+            throw GradleException("Found non inlined dependencies: $nonInlined")
         }
     }
 }
@@ -99,59 +100,44 @@ tasks.named("check") {
     dependsOn(ensureDependenciesAreInlined)
 }
 
-tasks {
-    withType<KotlinCompile> {
-        kotlinOptions {
-            jvmTarget = "1.8"
-            freeCompilerArgs = freeCompilerArgs + "-Xopt-in=kotlin.RequiresOptIn"
-        }
-    }
+/* ---------------------- Kotlin ---------------------- */
 
-    withType<ShadowJar> {
-        mapOf(
-            "io.github.slimjar" to "",
-            "me.lucko.jarrelocator" to ".jarrelocator",
-            "com.google.gson" to ".gson"
-        ).forEach { relocate(it.key, "io.github.slimjar${it.value}") }
-        relocate("kotlin", "kotlin")
-    }
-
-    test {
-        useJUnitPlatform()
+tasks.withType<KotlinCompile>().configureEach {
+    kotlinOptions {
+        jvmTarget = "21"
+        freeCompilerArgs += "-Xopt-in=kotlin.RequiresOptIn"
     }
 }
 
-// Work around publishing shadow jars
-afterEvaluate {
-    publishing {
-        publications {
-            withType<MavenPublication> {
-                if (name == "pluginMaven") {
-                    setArtifacts(listOf(shadowJarTask.get()))
-                }
-            }
+/* ---------------------- Testing ---------------------- */
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+/* ---------------------- Publishing ---------------------- */
+
+publishing {
+    publications.withType<MavenPublication>().configureEach {
+        if (name == "pluginMaven") {
+            artifact(shadowJar)
         }
     }
 }
+
+/* ---------------------- Gradle Plugin Metadata ---------------------- */
 
 gradlePlugin {
+    website.set("https://github.com/SlimJar/slimjar")
+    vcsUrl.set("https://github.com/SlimJar/slimjar")
+
     plugins {
-        create("slimjar") {
+        register("slimjar") {
             id = "io.github.slimjar"
             displayName = "SlimJar"
-            description = "JVM Runtime Dependency Management."
+            description = "Very easy to setup and downloads any public dependency at runtime!"
             implementationClass = "io.github.slimjar.SlimJarPlugin"
+            tags.set(listOf("runtime dependency", "relocation"))
         }
     }
-}
-
-pluginBundle {
-    website = "https://github.com/SlimJar/slimjar"
-    vcsUrl = "https://github.com/SlimJar/slimjar"
-    tags = listOf("runtime dependency", "relocation")
-    description = "Very easy to setup and downloads any public dependency at runtime!"
-}
-val compileKotlin: KotlinCompile by tasks
-compileKotlin.kotlinOptions {
-    languageVersion = "1.4"
 }
