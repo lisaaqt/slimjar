@@ -27,7 +27,7 @@ SlimJar makes the process of switching out jars easier by providing jars that ar
 
 <hr>
 
-<h2 align="center">Usage Example</h2>
+<h2 align="center">Usage Example (Better docs following soon)</h2>
 <h4 align="center">Note: Use the shadowJar task to compile your project</h4>
 <br><br>
 
@@ -44,7 +44,7 @@ plugins {
   id 'io.github.slimjar' version '1.3.0'
 }
 dependencies {
-  implementation slimjar("1.2.6")
+  implementation slimjar("1.4.1")
   slim 'group.id:artifact.id:version'
 }
 
@@ -61,7 +61,7 @@ slimJar {
 
 
 ```sh
-git clone https://github.com/SlimJar/slimjar.git
+git clone https://github.com/lisaaqt/slimjar.git
 gradlew test
 ```
 <br>
@@ -79,7 +79,7 @@ Distributed under the MIT license. See ``LICENSE`` for more information.
 
 
 
-1. Fork it (<https://github.com/SlimJar/slimjar/fork>)
+1. Fork it (<https://github.com/lisaaqt/slimjar/fork>)
 2. Create your feature branch (`git checkout -b feature/abcd`)
 3. Commit your changes (`git commit -am 'Added some feature abcd'`)
 4. Push to the branch (`git push origin feature/fooBar`)
