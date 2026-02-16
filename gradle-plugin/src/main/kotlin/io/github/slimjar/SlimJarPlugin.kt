@@ -40,7 +40,7 @@ const val SLIM_CONFIGURATION_NAME = "slim"
 const val SLIM_API_CONFIGURATION_NAME = "slimApi"
 const val SLIM_JAR_TASK_NAME = "slimJar"
 private const val RESOURCES_TASK = "processResources"
-private const val SHADOW_ID = "com.github.johnrengelman.shadow"
+private const val SHADOW_ID = "com.gradleup.shadow"
 
 class SlimJarPlugin : Plugin<Project> {
 
@@ -65,7 +65,7 @@ class SlimJarPlugin : Plugin<Project> {
             )
         }
 
-        val slimJar = tasks.create(SLIM_JAR_TASK_NAME, SlimJar::class.java, slimConfig)
+        val slimJar = project.tasks.register(SLIM_JAR_TASK_NAME, SlimJar::class.java, slimConfig)
         // Auto adds the slimJar lib dependency
         afterEvaluate {
             if (applyReleaseRepo) {
@@ -80,12 +80,13 @@ class SlimJarPlugin : Plugin<Project> {
             asGroovyClosure("+") { version -> "io.github.slimjar:slimjar:$version" }
         )
         // Hooks into shadow to inject relocations
-        val shadowTask = tasks.withType(ShadowJar::class.java).firstOrNull() ?: return
-        shadowTask.doFirst {
-            slimJar.relocations().forEach { rule ->
-                shadowTask.relocate(rule.originalPackagePattern, rule.relocatedPackagePattern) {
-                    rule.inclusions.forEach { include(it) }
-                    rule.exclusions.forEach { exclude(it) }
+        tasks.withType(ShadowJar::class.java).configureEach {
+            doFirst {
+                slimJar.get().relocations().forEach { rule ->
+                    relocate(rule.originalPackagePattern, rule.relocatedPackagePattern) {
+                        rule.inclusions.forEach { include(it) }
+                        rule.exclusions.forEach { exclude(it) }
+                    }
                 }
             }
         }

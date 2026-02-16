@@ -2,13 +2,13 @@ plugins {
     id 'java'
 }
 
-group 'io.github.slimjar'
-version '1.2.0'
+group = 'io.github.slimjar'
+version = '1.4.1'
 
 repositories {
     mavenCentral()
 }
 
 dependencies {
-    testImplementation group: 'junit', name: 'junit', version: '4.12'
+    testImplementation 'junit:junit:4.13.1'
 }
