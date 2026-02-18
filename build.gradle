@@ -4,7 +4,7 @@ plugins {
 }
 
 allprojects {
-    group = 'io.github.slimjar'
+    group = 'dev.lisaa.slimjar'
 
     apply plugin: 'com.github.hierynomus.license-base'
 

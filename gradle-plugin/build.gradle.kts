@@ -10,10 +10,11 @@ plugins {
     groovy
     `maven-publish`
     id("com.gradleup.shadow") version "9.3.1"
+    id("com.gradle.plugin-publish") version "2.0.0"
 }
 
-group = "io.github.slimjar"
-version = "1.4.1"
+group = "dev.lisaa.slimjar"
+version = "1.4.2"
 
 repositories {
     mavenCentral()
@@ -72,8 +73,8 @@ val shadowJar by tasks.existing(ShadowJar::class) {
     archiveClassifier.set("")
     configurations = listOf(shadowImplementation)
 
-    relocate("me.lucko.jarrelocator", "io.github.slimjar.jarrelocator")
-    relocate("com.google.gson", "io.github.slimjar.gson")
+    relocate("me.lucko.jarrelocator", "dev.lisaa.slimjar.jarrelocator")
+    relocate("com.google.gson", "dev.lisaa.slimjar.gson")
 }
 
 /*
@@ -101,7 +102,7 @@ val ensureDependenciesAreInlined by tasks.registering {
                 !isDirectory &&
                 !relativePath.pathString.startsWith("META-INF") &&
                 relativePath.lastName.endsWith(".class") &&
-                !relativePath.pathString.startsWith("io/github/slimjar")
+                !relativePath.pathString.startsWith("dev/lisaa/slimjar")
             ) {
                 nonInlined.add(relativePath.pathString)
             }
@@ -149,15 +150,15 @@ publishing {
 /* ---------------------- Gradle Plugin ---------------------- */
 
 gradlePlugin {
-    website.set("https://github.com/SlimJar/slimjar")
-    vcsUrl.set("https://github.com/SlimJar/slimjar")
+    website.set("https://github.com/lisaaqt/slimjar")
+    vcsUrl.set("https://github.com/lisaaqt/slimjar")
 
     plugins {
         register("slimjar") {
-            id = "io.github.slimjar"
+            id = "dev.lisaa.slimjar"
             displayName = "SlimJar"
             description = "Very easy to setup and downloads any public dependency at runtime!"
-            implementationClass = "io.github.slimjar.SlimJarPlugin"
+            implementationClass = "dev.lisaa.slimjar.SlimJarPlugin"
             tags.set(listOf("runtime dependency", "relocation"))
         }
     }

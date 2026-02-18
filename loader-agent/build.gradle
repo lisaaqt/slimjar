@@ -2,8 +2,8 @@ plugins {
     id 'java'
 }
 
-group = 'io.github.slimjar'
-version = '1.4.1'
+group = 'dev.lisaa.slimjar'
+version = project.projectVersion
 
 repositories {
     mavenCentral()
